@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "viva-claude-panel"
+version = "0.1.0"
+description = "A vivarium-workbench plugin that docks a real Claude Code terminal as a side panel."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = [
+    "vivarium-workbench @ git+https://github.com/vivarium-collective/vivarium-workbench@main",
+    "fastapi",
+]
+
+[project.urls]
+Homepage = "https://github.com/vivarium-collective/viva-claude-panel"
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.entry-points."vivarium_workbench.plugins"]
+claude-panel = "viva_claude_panel.plugin:ClaudePanelPlugin"
+
+[tool.setuptools]
+packages = ["viva_claude_panel"]
+
+[tool.setuptools.package-data]
+viva_claude_panel = ["static/*", "static/vendor/*"]

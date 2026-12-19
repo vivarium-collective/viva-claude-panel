@@ -1,0 +1,31 @@
+/* claude-panel styling: a compact toolbar over a full-bleed terminal. */
+.cp-wrap { display: flex; flex-direction: column; height: 100%; min-height: 0;
+           background: #1b2230; }
+.cp-bar { display: flex; align-items: center; gap: 6px; padding: 6px 8px;
+          background: #141a24; border-bottom: 1px solid #2a3340; flex: 0 0 auto; }
+.cp-sp { flex: 1 1 auto; }
+.cp-btn { font: inherit; font-size: 12px; color: #d7e0ea; background: #243040;
+          border: 1px solid #33404f; border-radius: 6px; padding: 3px 9px; cursor: pointer; }
+.cp-btn:hover { background: #2d3b4d; }
+.cp-btn.cp-danger { color: #ffb4ab; border-color: #5a3b3b; background: #2c2024; }
+.cp-btn.cp-danger:hover { background: #3a2529; }
+.cp-status { font-size: 11px; color: #8a97a6; max-width: 40%; overflow: hidden;
+             text-overflow: ellipsis; white-space: nowrap; }
+.cp-status.cp-ok { color: #76d7a0; }
+.cp-status.cp-err { color: #ffb4ab; }
+.cp-status.cp-dim { color: #6a7580; }
+.cp-term { flex: 1 1 auto; min-height: 0; padding: 4px 2px 2px 6px; overflow: hidden; }
+.cp-term .xterm { height: 100%; }
+
+.cp-menu { position: relative; }
+.cp-drop { position: absolute; top: 28px; left: 0; z-index: 30; min-width: 320px;
+           max-width: 460px; max-height: 320px; overflow: auto; background: #1f2735;
+           border: 1px solid #33404f; border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
+.cp-drop-h { padding: 8px 12px; font-size: 12px; color: #8a97a6; }
+.cp-drop-row { display: flex; flex-direction: column; gap: 2px; width: 100%;
+               text-align: left; background: none; border: 0; border-bottom: 1px solid #2a3340;
+               padding: 7px 12px; cursor: pointer; }
+.cp-drop-row:hover { background: #283546; }
+.cp-drop-prompt { font-size: 12.5px; color: #e6edf3; overflow: hidden;
+                  text-overflow: ellipsis; white-space: nowrap; }
+.cp-drop-when { font-size: 10.5px; color: #6a7580; }

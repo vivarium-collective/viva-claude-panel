@@ -1,0 +1,14 @@
+{
+  "css": ["vendor/xterm.css", "panel.css"],
+  "js": ["vendor/xterm.js", "vendor/addon-fit.js", "panel.js"],
+  "panels": [
+    {
+      "id": "claude-panel-terminal",
+      "title": "Claude Code",
+      "icon": "window",
+      "group": "Claude Code",
+      "side": "left",
+      "entry": "ClaudePanelPanel"
+    }
+  ]
+}
