@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="viv-rail-link-svg" aria-hidden="true">
+  <g fill="#D97757" stroke="#D97757" stroke-width="0.55" stroke-linejoin="round">
+    <path d="M12.00 1.10 L13.35 10.30 L10.65 10.30 Z"/>
+    <path d="M16.05 4.99 L14.02 11.20 L11.68 9.85 Z"/>
+    <path d="M21.44 6.55 L14.15 12.32 L12.80 9.98 Z"/>
+    <path d="M20.10 12.00 L13.70 13.35 L13.70 10.65 Z"/>
+    <path d="M21.44 17.45 L12.80 14.02 L14.15 11.68 Z"/>
+    <path d="M16.05 19.01 L11.68 14.15 L14.02 12.80 Z"/>
+    <path d="M12.00 22.90 L10.65 13.70 L13.35 13.70 Z"/>
+    <path d="M7.95 19.01 L9.98 12.80 L12.32 14.15 Z"/>
+    <path d="M2.56 17.45 L9.85 11.68 L11.20 14.02 Z"/>
+    <path d="M3.90 12.00 L10.30 10.65 L10.30 13.35 Z"/>
+    <path d="M2.56 6.55 L11.20 9.98 L9.85 12.32 Z"/>
+    <path d="M7.95 4.99 L12.32 9.85 L9.98 11.20 Z"/>
+    <circle cx="12" cy="12" r="1.7" fill="#D97757" stroke="none"/>
+  </g>
+</svg>

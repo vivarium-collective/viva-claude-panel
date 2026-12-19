@@ -5,7 +5,7 @@
     {
       "id": "claude-panel-terminal",
       "title": "Claude Code",
-      "icon": "window",
+      "icon": "claude.svg",
       "group": "Claude Code",
       "side": "left",
       "entry": "ClaudePanelPanel"
