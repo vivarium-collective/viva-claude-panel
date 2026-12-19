@@ -21,12 +21,17 @@ window.ClaudePanelPanel = function (ctx) {
     '    <button class="cp-btn cp-danger" data-act="stop" title="Terminate this session">■ Stop</button>' +
     '    <span class="cp-status" id="cp-status"></span>' +
     '  </div>' +
+    '  <div class="cp-inbox" id="cp-inbox" hidden>' +
+    '    <span class="cp-inbox-msg">📥 Reviewer feedback inserted below — press Enter to send to Claude</span>' +
+    '    <button class="cp-inbox-x" title="Dismiss">×</button>' +
+    '  </div>' +
     '  <div class="cp-term" id="cp-term"></div>' +
     '</div>';
 
   var termEl = el.querySelector('#cp-term');
   var statusEl = el.querySelector('#cp-status');
   var dropEl = el.querySelector('#cp-drop');
+  var inboxEl = el.querySelector('#cp-inbox');
 
   if (!TerminalCtor) {
     statusEl.textContent = 'xterm.js failed to load';
@@ -46,6 +51,8 @@ window.ClaudePanelPanel = function (ctx) {
   var sid = null;
   var es = null;
   var disposed = false;
+  var inboxTimer = null;
+  var inboxBusy = false;
 
   function setStatus(s, cls) {
     statusEl.textContent = s;
@@ -70,6 +77,42 @@ window.ClaudePanelPanel = function (ctx) {
     if (es) { try { es.close(); } catch (e) {} es = null; }
   }
 
+  // ── reviewer-feedback inbox ────────────────────────────────────────────────
+  // Poll GET /inbox while a session is live; insert any undelivered briefings into
+  // the PTY (no trailing CR — the user presses Enter), then ack so they stay
+  // delivered-once. With no live sid we neither inject nor ack (can't write a dead
+  // PTY), so items buffer until a session exists.
+  function showInboxBanner() { if (inboxEl) inboxEl.hidden = false; }
+
+  function pollInbox() {
+    if (disposed || !sid || inboxBusy) return;
+    inboxBusy = true;
+    ctx.api('/inbox').then(function (d) {
+      var items = (d && d.items) || [];
+      var pending = items.filter(function (it) { return it.delivered === false; });
+      if (!pending.length || !sid) { inboxBusy = false; return; }
+      // oldest first (server sorts by mtime asc); separate multiple with a blank line
+      var text = pending.map(function (it) { return it.text; }).join('\n\n');
+      var ids = pending.map(function (it) { return it.id; });
+      post('/input', { sid: sid, data: text })
+        .then(function () { return post('/inbox/ack', { ids: ids }); })
+        .then(function () { showInboxBanner(); inboxBusy = false; })
+        .catch(function () { inboxBusy = false; });
+    }).catch(function () { inboxBusy = false; });
+  }
+
+  function startInboxPoll() {
+    stopInboxPoll();
+    inboxTimer = setInterval(pollInbox, 4000);
+    pollInbox();
+  }
+
+  function stopInboxPoll() {
+    if (inboxTimer) { clearInterval(inboxTimer); inboxTimer = null; }
+  }
+
+  function endSession() { sid = null; stopInboxPoll(); }
+
   function openStream() {
     closeStream();
     es = new EventSource(api + '/stream?sid=' + encodeURIComponent(sid));
@@ -79,6 +122,7 @@ window.ClaudePanelPanel = function (ctx) {
     es.addEventListener('end', function () {
       setStatus('session ended', 'cp-dim');
       closeStream();
+      endSession();
     });
     es.onerror = function () {
       // EventSource auto-retries; only note it if the session is actually gone
@@ -96,6 +140,7 @@ window.ClaudePanelPanel = function (ctx) {
         sid = s.sid;
         setStatus(s.title || 'claude', 'cp-ok');
         openStream();
+        startInboxPoll();
         term.focus();
       })
       .catch(function (e) {
@@ -124,7 +169,7 @@ window.ClaudePanelPanel = function (ctx) {
     var act = btn.dataset.act;
     if (act === 'new') { dropEl.hidden = true; startSession('new'); }
     else if (act === 'continue') { dropEl.hidden = true; startSession('continue'); }
-    else if (act === 'stop') { dropEl.hidden = true; if (sid) post('/kill', { sid: sid }).catch(function () {}); setStatus('stopped', 'cp-dim'); closeStream(); }
+    else if (act === 'stop') { dropEl.hidden = true; if (sid) post('/kill', { sid: sid }).catch(function () {}); setStatus('stopped', 'cp-dim'); closeStream(); endSession(); }
     else if (act === 'resume') { toggleResume(); }
   });
 
@@ -155,6 +200,11 @@ window.ClaudePanelPanel = function (ctx) {
     if (dropEl && !dropEl.hidden && !ev.target.closest('.cp-menu')) dropEl.hidden = true;
   });
 
+  // dismiss the reviewer-feedback banner
+  if (inboxEl) inboxEl.querySelector('.cp-inbox-x').addEventListener('click', function () {
+    inboxEl.hidden = true;
+  });
+
   // first session
   startSession('new');
 
@@ -164,6 +214,7 @@ window.ClaudePanelPanel = function (ctx) {
       if (!document.body.contains(el) && !disposed) {
         disposed = true;
         closeStream();
+        stopInboxPoll();
         if (ro) ro.disconnect();
         if (sid) post('/kill', { sid: sid }).catch(function () {});
         mo.disconnect();

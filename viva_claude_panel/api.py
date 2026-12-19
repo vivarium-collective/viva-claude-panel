@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import functools
+import json
 import queue
 import re
 from pathlib import Path
@@ -31,6 +32,13 @@ MANAGER = SessionManager()
 
 _LOOPBACK = {"127.0.0.1", "::1", "localhost"}
 _SAFE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{7,63}$")
+
+#: reviewer-feedback briefings land here, written by the workbench "Send to agent" button
+_INBOX_SUBDIR = (".pbg", "agent-inbox")
+#: sidecar recording which inbox ids have already been delivered into a panel session
+_DELIVERED_FILE = ".claude-panel-delivered.json"
+#: a safe inbox id: no slashes, no leading dot, so it can never escape the inbox dir
+_INBOX_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 
 
 def is_loopback(host: str) -> bool:
@@ -175,3 +183,82 @@ class KillReq(BaseModel):
 @router.post("/kill")
 def kill(req: KillReq, _: None = Depends(require_local)):
     return {"ok": MANAGER.kill(req.sid)}
+
+
+# ── reviewer-feedback inbox ───────────────────────────────────────────────────
+# The workbench "Send to agent" button drops a Markdown briefing into the per-tab
+# workspace at ``.pbg/agent-inbox/<timestamp>-<slug>.md``. The panel polls these and
+# inserts undelivered ones into the live PTY (the user presses Enter to send).
+
+
+def _inbox_dir(ws: Path) -> Path:
+    return ws.joinpath(*_INBOX_SUBDIR)
+
+
+def _valid_inbox_id(item_id: str) -> bool:
+    """A filename stem safe to read/write inside the inbox dir (no traversal)."""
+    return bool(_INBOX_ID.match(item_id)) and ".." not in item_id
+
+
+def _read_delivered(ws: Path) -> set[str]:
+    try:
+        data = json.loads((_inbox_dir(ws) / _DELIVERED_FILE).read_text("utf-8"))
+    except (OSError, ValueError):
+        return set()
+    return {str(x) for x in data} if isinstance(data, list) else set()
+
+
+def _write_delivered(ws: Path, ids: set[str]) -> None:
+    d = _inbox_dir(ws)
+    d.mkdir(parents=True, exist_ok=True)
+    (d / _DELIVERED_FILE).write_text(json.dumps(sorted(ids)), "utf-8")
+
+
+def _inbox_title(text: str, fallback: str) -> str:
+    for line in text.splitlines():
+        s = line.strip()
+        if s.startswith("# "):
+            return s[2:].strip() or fallback
+    return fallback
+
+
+@router.get("/inbox")
+def inbox(ws: Path = Depends(get_workspace), _: None = Depends(require_local)):
+    """List agent-inbox briefings for this workspace, oldest first, with delivered state."""
+    d = _inbox_dir(ws)
+    if not d.is_dir():
+        return {"items": []}
+    delivered = _read_delivered(ws)
+    files = sorted((p for p in d.glob("*.md") if p.is_file()),
+                   key=lambda p: p.stat().st_mtime)
+    items = []
+    for p in files:
+        stem = p.stem
+        if not _valid_inbox_id(stem):
+            continue
+        try:
+            text = p.read_text("utf-8")
+        except OSError:
+            continue
+        items.append({
+            "id": stem,
+            "mtime": p.stat().st_mtime,
+            "title": _inbox_title(text, stem),
+            "text": text,
+            "delivered": stem in delivered,
+        })
+    return {"items": items}
+
+
+class AckReq(BaseModel):
+    ids: list[str] = []
+
+
+@router.post("/inbox/ack")
+def inbox_ack(req: AckReq, ws: Path = Depends(get_workspace),
+              _: None = Depends(require_local)):
+    """Mark inbox ids as delivered so they are never re-inserted (persisted in the sidecar)."""
+    valid = {i for i in req.ids if _valid_inbox_id(i)}
+    if valid:
+        _write_delivered(ws, _read_delivered(ws) | valid)
+    return {"ok": True}
